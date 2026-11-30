@@ -1,0 +1,57 @@
+name: Execute and render Examples
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  NOTEBOOKS_DIR: examples
+  OUTPUT_DIR: projects
+  RENDER_FORMAT: pdf
+
+jobs:
+  quarto-render:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+
+      - name: Cache TinyTeX
+        id: cache-tinytex
+        uses: actions/cache@v4
+        with:
+          path: ~/.TinyTeX
+          key: tinytex-${{ runner.os }}
+
+      - name: Install TinyTeX
+        if: steps.cache-tinytex.outputs.cache-hit != 'true'
+        run: quarto install tinytex
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+
+      - name: Render notebooks
+        run: |
+          quarto render "$NOTEBOOKS_DIR" \
+          --to "$RENDER_FORMAT" \
+          --execute \
+          --output-dir "$OUTPUT_DIR"
+
+      - name: Upload generated files
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-notebooks
+          path: ${{ env.OUTPUT_DIR }}
