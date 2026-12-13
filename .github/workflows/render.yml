@@ -1,57 +1,40 @@
-name: Execute and render Examples
+name: Render Quarto
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-
-env:
-  NOTEBOOKS_DIR: examples
-  OUTPUT_DIR: projects
-  RENDER_FORMAT: pdf
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
-  quarto-render:
+  build-deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          python-version: '3.11'
+          cache: 'pip'
 
-      - uses: quarto-dev/quarto-actions/setup@v2
-
-      - name: Cache TinyTeX
-        id: cache-tinytex
-        uses: actions/cache@v4
-        with:
-          path: ~/.TinyTeX
-          key: tinytex-${{ runner.os }}
-
-      - name: Install TinyTeX
-        if: steps.cache-tinytex.outputs.cache-hit != 'true'
-        run: quarto install tinytex
-
-      - name: Install dependencies
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install .
-          sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
+          pip install -r requirements.txt
 
-      - name: Render notebooks
-        run: |
-          quarto render "$NOTEBOOKS_DIR" \
-          --to "$RENDER_FORMAT" \
-          --execute \
-          --output-dir "$OUTPUT_DIR"
+      - name: Render notebook
+        run: quarto render notebook_projekt.ipynb
 
-      - name: Upload generated files
+      - name: Upload rendered output
         uses: actions/upload-artifact@v4
         with:
-          name: rendered-notebooks
-          path: ${{ env.OUTPUT_DIR }}
+          name: rendered-report
+          path: |
+            notebook_projekt.html
+            notebook_projekt.pdf
+            notebook_projekt_files/
+          if-no-files-found: ignore
